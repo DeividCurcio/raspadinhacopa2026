@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raspadinha 7 Bolas da Copa</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #004d00, #006600, #004d00);
+            color: #ffd700;
+            font-family: 'Press Start 2P', cursive;
+            text-align: center;
+            line-height: 1.3;
+        }
+        
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        h1 {
+            font-size: clamp(1.9rem, 4vw, 3rem);
+            text-shadow: 4px 4px 0 #000;
+            margin: 0 0 12px;
+        }
+        
+        .subtitle {
+            font-size: clamp(1rem, 2vw, 1.2rem);
+            margin: 0 0 28px;
+            color: #ffcc00;
+        }
+        
+        .game-area {
+            position: relative;
+            width: 100%;
+            background: #111;
+            padding: 20px;
+            border: 6px solid #ffd700;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            justify-items: center;
+            width: 100%;
+            margin: 0 auto;
+        }
+        
+        .scratch-container {
+            position: relative;
+            width: min(220px, 100%);
+            aspect-ratio: 1 / 1;
+            border: 6px solid #333;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.9);
+            background: #0a3d0a;
+        }
+        
+        .underlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(3rem, 6vw, 5rem);
+            background: radial-gradient(circle, #222, #000);
+            z-index: 1;
+            user-select: none;
+        }
+        
+        canvas {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            touch-action: none;
+        }
+        
+        .prize-info {
+            margin: 24px auto 0;
+            padding: 18px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 4px solid #ffd700;
+            max-width: 700px;
+            font-size: 1rem;
+            line-height: 1.5;
+            text-align: left;
+        }
+        
+        .win-message {
+            position: fixed;
+            inset: auto auto auto 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 100, 0, 0.95);
+            padding: 30px 40px;
+            border: 6px solid #ffd700;
+            font-size: clamp(1.7rem, 3vw, 2.5rem);
+            display: none;
+            z-index: 100;
+            box-shadow: 0 0 60px #ffd700;
+            max-width: 90vw;
+            text-align: center;
+        }
+        
+        button {
+            margin-top: 20px;
+            padding: 14px 30px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 1rem;
+            background: #ffd700;
+            color: #000;
+            border: none;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 #000;
+            border-radius: 10px;
+        }
+        
+        button:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0 #000;
+        }
+        
+        .footer {
+            margin-top: 32px;
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏆 RASPADINHA 7 BOLAS DA COPA 🏆</h1>
+        <p class="subtitle">Raspe as bolas e encontre as TAÇAS! 3 iguais = R$ 1.000.000</p>
+        
+        <div class="game-area">
+            <div class="grid" id="grid">
+                <!-- JS vai gerar as 9 bolas -->
+            </div>
+            
+            <div class="prize-info">
+                <strong>PRÊMIO:</strong> Três Taças da Copa = <span style="color:#0f0">R$ 1.000.000,00</span>
+            </div>
+        </div>
+        
+        <button id="resetButton">🔄 Nova Cartela</button>
+    </div>
+    
+    <div id="winMessage" class="win-message" role="status" aria-live="polite">
+        🎉 PARABÉNS! 🎉<br>
+        <span style="font-size:0.6em">Você ganhou</span><br>
+        R$ 1.000.000,00
+    </div>
+    
+    <div class="footer">
+        Jogo de demonstração • Divirta-se! • Não é real
+    </div>
+
+    <script>
+        const symbols = ['⚽', '🏟️', '👟', '🥅', '🇧🇷', '🏅', '🔥'];
+        let revealedCount = 0;
+        let revealedTrophies = 0;
+        let generatedTrophies = 0;
+        
+        function createScratchCard() {
+            const container = document.createElement('div');
+            container.className = 'scratch-container';
+            
+            const underlay = document.createElement('div');
+            underlay.className = 'underlay';
+            
+            let symbol;
+            if (generatedTrophies < 2 && Math.random() < 0.25) {
+                symbol = '🏆';
+                generatedTrophies++;
+            } else {
+                symbol = symbols[Math.floor(Math.random() * symbols.length)];
+            }
+            
+            underlay.textContent = symbol;
+            underlay.dataset.symbol = symbol;
+            
+            const canvas = document.createElement('canvas');
+            const canvasSize = 220;
+            canvas.width = canvasSize;
+            canvas.height = canvasSize;
+            
+            container.appendChild(underlay);
+            container.appendChild(canvas);
+            document.getElementById('grid').appendChild(container);
+            
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0a3d0a';
+            ctx.fillRect(0, 0, canvasSize, canvasSize);
+            
+            ctx.strokeStyle = '#1a5f1a';
+            ctx.lineWidth = 8;
+            for (let i = 0; i < 45; i++) {
+                ctx.beginPath();
+                ctx.moveTo(Math.random() * canvasSize, Math.random() * canvasSize);
+                ctx.lineTo(Math.random() * canvasSize, Math.random() * canvasSize);
+                ctx.stroke();
+            }
+            
+            ctx.save();
+            ctx.font = 'bold 28px "Press Start 2P"';
+            ctx.fillStyle = '#ffd700';
+            ctx.shadowColor = '#000';
+            ctx.shadowBlur = 10;
+            ctx.textAlign = 'center';
+            ctx.fillText('RASPE', canvasSize / 2, canvasSize / 2 + 10);
+            ctx.restore();
+            
+            let isScratching = false;
+            
+            function scratch(x, y) {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.beginPath();
+                ctx.arc(x, y, 24, 0, Math.PI * 2);
+                ctx.fill();
+                checkIfRevealed(canvas, underlay);
+            }
+            
+            function getPoint(event) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: event.clientX - rect.left,
+                    y: event.clientY - rect.top,
+                };
+            }
+            
+            canvas.addEventListener('mousedown', (event) => {
+                isScratching = true;
+                const point = getPoint(event);
+                scratch(point.x, point.y);
+            });
+            canvas.addEventListener('mousemove', (event) => {
+                if (!isScratching) return;
+                const point = getPoint(event);
+                scratch(point.x, point.y);
+            });
+            canvas.addEventListener('mouseup', () => (isScratching = false));
+            canvas.addEventListener('mouseleave', () => (isScratching = false));
+            
+            canvas.addEventListener('touchstart', (event) => {
+                event.preventDefault();
+                isScratching = true;
+                const touch = event.touches[0];
+                const point = getPoint(touch);
+                scratch(point.x, point.y);
+            }, { passive: false });
+            
+            canvas.addEventListener('touchmove', (event) => {
+                if (!isScratching) return;
+                event.preventDefault();
+                const touch = event.touches[0];
+                const point = getPoint(touch);
+                scratch(point.x, point.y);
+            }, { passive: false });
+            
+            canvas.addEventListener('touchend', () => (isScratching = false));
+        }
+        
+        function checkIfRevealed(canvas, underlay) {
+            const ctx = canvas.getContext('2d');
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            let transparentPixels = 0;
+            
+            for (let i = 3; i < imageData.data.length; i += 4) {
+                if (imageData.data[i] < 50) transparentPixels++;
+            }
+            
+            const threshold = canvas.width * canvas.height * 0.45;
+            if (transparentPixels > threshold && !underlay.dataset.revealed) {
+                underlay.dataset.revealed = 'true';
+                revealedCount++;
+                if (underlay.dataset.symbol === '🏆') {
+                    revealedTrophies++;
+                }
+                
+                if (revealedTrophies >= 3) {
+                    setTimeout(() => {
+                        document.getElementById('winMessage').style.display = 'block';
+                    }, 600);
+                }
+            }
+        }
+        
+        function resetGame() {
+            document.getElementById('grid').innerHTML = '';
+            revealedCount = 0;
+            revealedTrophies = 0;
+            generatedTrophies = 0;
+            document.getElementById('winMessage').style.display = 'none';
+            
+            for (let i = 0; i < 9; i++) {
+                createScratchCard();
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            resetGame();
+            document.getElementById('resetButton').addEventListener('click', resetGame);
+        });
+    </script>
+</body>
+</html>
